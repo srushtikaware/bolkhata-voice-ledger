@@ -1,1 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BolKhata — Hands-Free Voice Ledger</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #f87171;
+      --green: #4ade80;
+      --amber: #fbbf24;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 185px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: #0b1120; border-bottom: 1px solid #1e293b;
+      padding: 12px 16px;
+    }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.3px; }
+    .brand span { color: var(--accent); }
+    select {
+      background: var(--card); color: var(--text); border: 1px solid #475569;
+      border-radius: 8px; padding: 6px 10px; font-size: 0.85rem;
+    }
+    .key-badge {
+      margin-top: 6px; font-size: 0.72rem; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .counters {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin-top: 10px;
+    }
+    .counter-box {
+      background: var(--card); border-radius: 12px; padding: 10px 12px;
+      border: 1px solid #334155;
+    }
+    .counter-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .counter-val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
+    .udhaar-text { color: var(--red); }
+    .cash-text { color: var(--green); }
+    main { max-width: 640px; margin: 0 auto; padding: 14px 16px; }
+    .banner {
+      display: none; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+      font-size: 0.92rem; line-height: 1.4;
+    }
+    .banner.show { display: block; }
+    .banner.amber { background: rgba(251, 191, 36, 0.15); border: 1px solid var(--amber); color: #fef3c7; }
+    .banner.blue { background: rgba(56, 189, 248, 0.15); border: 1px solid var(--accent); color: #e0f2fe; }
+    .banner.red { background: rgba(248, 113, 113, 0.15); border: 1px solid var(--red); color: #fee2e2; }
+    .banner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      border: none; border-radius: 10px; padding: 9px 14px; font-weight: 700;
+      cursor: pointer; font-size: 0.88rem;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-ghost { background: var(--card-light); color: var(--text); }
+    .sim-box {
+      background: var(--card); border: 1px dashed #475569; border-radius: 12px;
+      padding: 10px 12px; margin-bottom: 14px;
+    }
+    .sim-title { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; font-weight: 700; }
+    .sim-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sim-chip {
+      background: #0f172a; color: #e2e8f0; border: 1px solid #475569;
+      border-radius: 999px; padding: 6px 10px; font-size: 0.76rem; cursor: pointer;
+    }
+    .sim-chip:hover { border-color: var(--accent); }
+    .section-title { font-size: 0.82rem; color: var(--muted); text-transform: uppercase; margin: 10px 0 8px; font-weight: 700; }
+    .tx-card {
+      background: var(--card); border-radius: 14px; padding: 12px 14px;
+      margin-bottom: 10px; border: 1px solid #334155;
+    }
+    .tx-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .tx-name { font-size: 1.05rem; font-weight: 700; }
+    .tx-amt { font-size: 1.15rem; font-weight: 800; }
+    .tx-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 0.8rem; color: var(--muted); gap: 8px; flex-wrap: wrap; }
+    .wa-badge {
+      background: rgba(74, 222, 128, 0.15); color: var(--green);
+      border: 1px solid rgba(74, 222, 128, 0.4); border-radius: 999px;
+      padding: 4px 10px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
+    }
+    .dock {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: #0b1120; border-top: 1px solid #1e293b;
+      padding: 10px 16px 14px;
+    }
+    .dock-inner { max-width: 640px; margin: 0 auto; }
+    .transcript-strip {
+      background: var(--card); border-radius: 10px; padding: 8px 12px;
+      font-size: 0.85rem; color: #cbd5e1; min-height: 36px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .dock-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .mic-btn {
+      flex: 1; background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #0f172a; border: none; border-radius: 999px; padding: 14px 18px;
+      font-size: 1.05rem; font-weight: 800; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+    }
+    .mic-btn.listening {
+      background: linear-gradient(135deg, #dc2626, #f87171); color: #fff;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+    .rush-toggle {
+      display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--muted);
+    }
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+      z-index: 50; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.show { display: flex; }
+    .modal {
+      background: var(--card); border-radius: 16px; max-width: 420px; width: 100%;
+      padding: 18px; border: 1px solid #475569;
+    }
+    .receipt-pre {
+      background: #0f172a; padding: 12px; border-radius: 10px;
+      white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; color: #e2e8f0;
+    }
+    .fallback-row { display: flex; gap: 6px; margin-top: 8px; }
+    .fallback-row input {
+      flex: 1; background: var(--card); color: var(--text); border: 1px solid #475569;
+      border-radius: 8px; padding: 7px 10px; font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="max-width:640px;margin:0 auto;">
+      <div class="top-row">
+        <div class="brand">Bol<span>Khata</span></div>
+        <select id="langSelect">
+          <option value="hi-IN">Auto / Hinglish</option>
+          <option value="mr-IN">Marathi</option>
+          <option value="ta-IN">Tamil</option>
+          <option value="en-IN">English (India)</option>
+        </select>
+      </div>
+      <div class="key-badge">
+        <span id="engineStatus">Local Voice Engine Active (Optional Cloud Key: Not Set)</span>
+        <label class="rush-toggle">
+          <input type="checkbox" id="rushMode" /> Hands-Free Rush
+        </label>
+      </div>
+      <div class="counters">
+        <div class="counter-box">
+          <div class="counter-label">Today's Udhaar</div>
+          <div class="counter-val udhaar-text" id="udhaarTotal">Rs. 0</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-label">Cash Collected</div>
+          <div class="counter-val cash-text" id="cashTotal">Rs. 0</div>
+        </div>
+      </div>
+    </div>
+  </header>
 
+  <main>
+    <div id="alertBanner" class="banner"></div>
+
+    <div class="sim-box">
+      <div class="sim-title">Simulate Shop Counter (One-Tap Voice Tests)</div>
+      <div class="sim-grid">
+        <button class="sim-chip" onclick="simulate('Ramesh Sharma ke 185 rupaye udhaar likh do, 2 kilo aata aur aadha litre doodh', 0.96)">Udhaar (Hinglish)</button>
+        <button class="sim-chip" onclick="simulate('Ramesh ke dedh sau rupaye udhaar likh do', 0.95)">Ambiguous Name</button>
+        <button class="sim-chip" onclick="simulate('Suresh ne 300 rupaye jama kar diye', 0.96)">Payment Logged</button>
+        <button class="sim-chip" onclick="simulate('Meena ke saade teen sau rupaye udhaar likh do', 0.68)">Low Confidence</button>
+        <button class="sim-chip" onclick="simulate('50 rupaye cash doodh', 0.95)">Cash Sale</button>
+        <button class="sim-chip" onclick="simulate('Aaj ka total udhaar aur cash kitna hua?', 0.97)">Daily Summary</button>
+        <button class="sim-chip" onclick="simulate('Galat ho gaya, pichla hata do', 0.96)">Undo Last</button>
+      </div>
+    </div>
+
+    <div class="section-title">Live Shop Ledger</div>
+    <div id="ledgerFeed"></div>
+  </main>
+
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="transcript-strip">
+        <span id="transcriptText">Tap mic &amp; speak: "Ramesh Sharma ke 185 rupaye udhaar likh do"</span>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:0.75rem;" onclick="undoLast()">Undo</button>
+      </div>
+      <div class="dock-controls">
+        <button id="micBtn" class="mic-btn" onclick="toggleMic()">Tap to Speak</button>
+      </div>
+      <div class="fallback-row">
+        <input id="manualInput" placeholder="Fallback: type spoken phrase &amp; press Send" />
+        <button class="btn btn-primary" onclick="sendManual()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receiptModal" class="modal-bg" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3 style="margin:0 0 10px;color:var(--green);">WhatsApp Receipt Preview</h3>
+      <pre id="receiptBody" class="receipt-pre"></pre>
+      <button class="btn btn-primary" style="width:100%;margin-top:10px;" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+
+  <script>
+    let recognition = null;
+    let isListening = false;
+    let pendingState = null;
+
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = document.getElementById("langSelect").value || "hi-IN";
+      u.rate = 1.02;
+      window.speechSynthesis.speak(u);
+    }
+
+    function showBanner(type, html) {
+      const b = document.getElementById("alertBanner");
+      b.className = "banner show " + type;
+      b.innerHTML = html;
+    }
+
+    function hideBanner() {
+      const b = document.getElementById("alertBanner");
+      b.className = "banner";
+      b.innerHTML = "";
+    }
+
+    async function loadState() {
+      const res = await fetch("/api/state");
+      const data = await res.json();
+      document.getElementById("udhaarTotal").textContent = "Rs. " + data.totals.today_udhaar;
+      document.getElementById("cashTotal").textContent = "Rs. " + data.totals.cash_collected;
+      if (data.cloud_key_set) {
+        document.getElementById("engineStatus").textContent = "Cloud Voice Key Detected + Local Fallback Ready";
+      }
+      const feed = document.getElementById("ledgerFeed");
+      if (!data.transactions.length) {
+        feed.innerHTML = '<div style="color:var(--muted);text-align:center;padding:24px;">No entries yet. Tap the mic to log your first sale.</div>';
+        return;
+      }
+      feed.innerHTML = data.transactions.map((tx) => {
+        const isUdhaar = tx.tx_type === "udhaar";
+        const amtClass = isUdhaar ? "udhaar-text" : "cash-text";
+        const sign = isUdhaar ? "+ " : "";
+        const tag = isUdhaar ? "UDHAAR" : (tx.tx_type === "payment" ? "PAID" : "CASH");
+        const safeReceipt = encodeURIComponent(tx.receipt_text || "");
+        return `
+          <div class="tx-card">
+            <div class="tx-top">
+              <div class="tx-name">${tx.customer_name}</div>
+              <div class="tx-amt ${amtClass}">${sign}Rs. ${tx.amount}</div>
+            </div>
+            <div class="tx-meta">
+              <span>${tag}${tx.items ? " · " + tx.items : ""} · ${tx.created_at}</span>
+              <button class="wa-badge" onclick="openReceipt('${safeReceipt}')">WhatsApp Receipt Sent</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openReceipt(encoded) {
+      document.getElementById("receiptBody").textContent = decodeURIComponent(encoded);
+      document.getElementById("receiptModal").classList.add("show");
+    }
+
+    function closeModal() {
+      document.getElementById("receiptModal").classList.remove("show");
+    }
+
+    async function handleVoiceText(transcript, confidence = 0.95) {
+      document.getElementById("transcriptText").textContent = '"' + transcript + '"';
+      const lower = transcript.toLowerCase();
+
+      if (pendingState && pendingState.mode === "confirm") {
+        if (lower.includes("haan") || lower.includes("han") || lower.includes("yes") || lower.includes("ho")) {
+          return confirmPending(pendingState.data);
+        }
+        if (lower.includes("nahi") || lower.includes("no") || lower.includes("cancel")) {
+          pendingState = null;
+          hideBanner();
+          speak("Theek hai, cancel kar diya.");
+          return;
+        }
+      }
+
+      if (pendingState && pendingState.mode === "disambiguate") {
+        const match = pendingState.candidates.find((c) =>
+          c.name.toLowerCase().split(" ").some((part) => lower.includes(part))
+        );
+        if (match) {
+          const payload = { ...pendingState.data, customer_id: match.id, customer_name: match.name };
+          return confirmPending(payload);
+        }
+      }
+
+      const res = await fetch("/api/voice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript, confidence }),
+      });
+      const data = await res.json();
+
+      if (data.spoken_reply) speak(data.spoken_reply);
+
+      if (data.status === "saved" || data.status === "undone") {
+        pendingState = null;
+        showBanner("blue", `<strong>${data.spoken_reply}</strong>`);
+        setTimeout(hideBanner, 5000);
+        await loadState();
+      } else if (data.status === "summary") {
+        showBanner("blue", `<strong>Daily Summary:</strong> ${data.spoken_reply}`);
+      } else if (data.status === "noise") {
+        showBanner("red", `<strong>Didn't catch that:</strong> ${data.spoken_reply}`);
+      } else if (data.status === "disambiguate") {
+        pendingState = { mode: "disambiguate", candidates: data.candidates, data: data.pending };
+        const btns = data.candidates.map((c) =>
+          `<button class="btn btn-primary" onclick='pickCandidate(${c.id}, ${JSON.stringify(c.name)})'>${c.name}</button>`
+        ).join("");
+        showBanner("amber", `<strong>Multiple customers matched:</strong> ${data.spoken_reply}<div class="banner-actions">${btns}<button class="btn btn-ghost" onclick="cancelPending()">Cancel</button></div>`);
+      } else if (data.status === "confirm") {
+        pendingState = { mode: "confirm", data: data.pending };
+        showBanner("amber", `
+          <strong>Low-confidence check:</strong> ${data.spoken_reply}
+          <div class="banner-actions">
+            <button class="btn btn-green" onclick="confirmCurrent()">Haan, Save (Rs. ${data.pending.amount})</button>
+            <button class="btn btn-ghost" onclick="cancelPending()">Nahi, Cancel</button>
+          </div>
+        `);
+      }
+
+      if (document.getElementById("rushMode").checked && !isListening) {
+        setTimeout(() => startMic(), 1800);
+      }
+    }
+
+    function pickCandidate(id, name) {
+      if (!pendingState) return;
+      confirmPending({ ...pendingState.data, customer_id: id, customer_name: name });
+    }
+
+    function confirmCurrent() {
+      if (!pendingState) return;
+      confirmPending(pendingState.data);
+    }
+
+    function cancelPending() {
+      pendingState = null;
+      hideBanner();
+      speak("Cancel kar diya.");
+    }
+
+    async function confirmPending(payload) {
+      const res = await fetch("/api/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      pendingState = null;
+      if (data.spoken_reply) speak(data.spoken_reply);
+      showBanner("blue", `<strong>${data.spoken_reply}</strong>`);
+      setTimeout(hideBanner, 5000);
+      await loadState();
+    }
+
+    async function undoLast() {
+      const res = await fetch("/api/undo", { method: "POST" });
+      const data = await res.json();
+      if (data.spoken_reply) speak(data.spoken_reply);
+      showBanner("blue", `<strong>${data.spoken_reply}</strong>`);
+      setTimeout(hideBanner, 4000);
+      await loadState();
+    }
+
+    function simulate(text, conf) {
+      handleVoiceText(text, conf);
+    }
+
+    function sendManual() {
+      const inp = document.getElementById("manualInput");
+      if (!inp.value.trim()) return;
+      handleVoiceText(inp.value.trim(), 0.95);
+      inp.value = "";
+    }
+
+    function startMic() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showBanner("red", "Voice API not supported in this browser. Use Chrome or tap the Simulate buttons above.");
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = document.getElementById("langSelect").value || "hi-IN";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        const btn = document.getElementById("micBtn");
+        btn.classList.add("listening");
+        btn.textContent = "Listening... Speak Now";
+      };
+      recognition.onresult = (e) => {
+        const res = e.results[0][0];
+        handleVoiceText(res.transcript, res.confidence || 0.9);
+      };
+      recognition.onerror = () => {
+        showBanner("red", "Aawaz saaf nahi aayi, firse boliye.");
+        speak("Aawaz saaf nahi aayi, firse boliye.");
+      };
+      recognition.onend = () => {
+        isListening = false;
+        const btn = document.getElementById("micBtn");
+        btn.classList.remove("listening");
+        btn.textContent = "Tap to Speak";
+      };
+      recognition.start();
+    }
+
+    function toggleMic() {
+      if (isListening && recognition) {
+        recognition.stop();
+      } else {
+        startMic();
+      }
+    }
+
+    loadState();
+  </script>
+</body>
+          </html>
